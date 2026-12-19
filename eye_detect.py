@@ -17,7 +17,7 @@ def calculate_ear(face_landmarks, frame, return_separate=False):
     r_left = face_landmarks.landmark[362]
     r_right = face_landmarks.landmark[263]
 
-    # Convert to pixels
+    # Converting to pixels
     def pt(lm):
         return int(lm.x * w), int(lm.y * h)
 

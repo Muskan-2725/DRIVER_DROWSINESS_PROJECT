@@ -38,9 +38,8 @@ import cv2 as cv
 import mediapipe as mp
 import numpy as np
 import threading
-# import winsound
-from face_direction import get_face_direction
 
+from face_direction import get_face_direction
 from eye_detect import calculate_ear
 from mouth_mar import calculate_mar
 
@@ -64,20 +63,20 @@ def predict_eye(img):
     tensor = transform(img).unsqueeze(0).to(device)
 
     with torch.no_grad():
-        output = model(tensor)              # ✅ FIRST compute output
-        output = torch.sigmoid(output)     # ✅ THEN apply sigmoid
-        pred = (output > 0.5).int()        # ✅ threshold
+        output = model(tensor)              #FIRST compute output
+        output = torch.sigmoid(output)     # THEN apply sigmoid
+        pred = (output > 0.5).int()        # threshold
 
     return pred.item()
             
 
-#  CONFIG 
+
 FRAME_SKIP = 2
 CALIB_FRAMES = 40
 SLEEP_FRAMES = 6
 YAWN_FRAMES = 5
 
-#  INIT 
+
 mp_face_mesh = mp.solutions.face_mesh
 face_mesh = mp_face_mesh.FaceMesh(max_num_faces=1)
 
@@ -105,12 +104,15 @@ alarm_on = False
 EYE_CLOSED_FRAMES = 3
 eye_closed_counter = 0
 
+NO_FACE_RECALIBRATE_FRAMES = 150   
+no_face_counter = 0
+
 #  ALARM 
 def play_alarm():
     if os.path.exists(ALARM_SOUND):
         os.system(f"afplay {ALARM_SOUND}")
 
-#  LOOP 
+ 
 while True:
     ret, frame = cap.read()
     if not ret:
@@ -231,6 +233,22 @@ while True:
            cv.FONT_HERSHEY_SIMPLEX, 0.6, (255,255,0), 2)
 
     else:
+        # Immediate safe reset — don't let stale counters carry over
+        sleep_counter = 0
+        yawn_counter = 0
+        eye_closed_counter = 0
+        alarm_on = False
+
+        no_face_counter += 1
+
+        # Long absence → the calibration itself may be stale (different person,
+        # major lighting change) → force recalibration
+        if no_face_counter >= NO_FACE_RECALIBRATE_FRAMES:
+            calibrated = False
+            frame_count = 0
+            calib_ear_values = []
+            calib_mar_values = []
+
         cv.putText(frame, "No face detected", (50,50),
                    cv.FONT_HERSHEY_SIMPLEX, 0.7, (0,0,255), 2)
 
